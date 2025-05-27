@@ -1,0 +1,1437 @@
+Final assessment springboot
+1.bookstore
+@Service
+public class BookService {
+private final Map<Long, Book> books = new HashMap<>();
+public void createBook(Book book) {
+books.put(book.getId(), book);
+}
+public List<Book> getAllBooks() {
+return new ArrayList<>(books.values());
+}
+}
+@RestController
+@RequestMapping("/books")
+public class BookController {
+private final BookService bookService;
+@Autowired
+public BookController(BookService bookService) {
+this.bookService = bookService;
+}
+@PostMapping
+public void createBook(@RequestBody Book book) {
+bookService.createBook(book);
+}
+@GetMapping
+public List<Book> getAllBooks() {
+return bookService.getAllBooks();
+}
+}
+2. Spring Security 1
+@Entity
+@Table(name = "users")
+public class User {
+@Id
+@GeneratedValue(strategy = GenerationType.IDENTITY)
+private Long id;
+}
+repso
+public interface UserRepository extends JpaRepository<User, Long> {
+Optional<User> findByUsername(String username);
+}
+service
+@Service
+public class CustomUserDetailsService implements UserDetailsService {
+@Autowired
+private UserRepository userRepository;
+@Override
+public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
+User user = userRepository.findByUsername(username)
+.orElseThrow(() -> new UsernameNotFoundException("User not found"));
+
+return new org.springframework.security.core.userdetails.User(
+user.getUsername(),
+user.getPassword(),
+AuthorityUtils.commaSeparatedStringToAuthorityList(user.getRoles())
+);
+}
+}
+@Configuration
+@EnableWebSecurity
+public class SecurityConfig extends WebSecurityConfigurerAdapter {
+@Autowired
+private CustomUserDetailsService customUserDetailsService;
+@Override
+protected void configure(AuthenticationManagerBuilder auth) throws Exception {
+// In-memory authentication
+auth.inMemoryAuthentication()
+.withUser("user").password(passwordEncoder().encode("userpass")).roles("USER")
+.and()
+.withUser("admin").password(passwordEncoder().encode("adminpass")).roles("ADMIN");
+// DB-based authentication
+auth.userDetailsService(customUserDetailsService).passwordEncoder(passwordEncoder());
+}
+@Override
+protected void configure(HttpSecurity http) throws Exception {
+http
+.httpBasic() // Enable Basic Auth
+.and()
+.authorizeRequests()
+.antMatchers("/admin").hasRole("ADMIN")
+.antMatchers("/").authenticated()
+.and()
+.csrf().disable(); // disable CSRF for testing (not for production)
+}
+@Bean
+public PasswordEncoder passwordEncoder() {
+return new BCryptPasswordEncoder();
+}
+}
+@RestController
+public class HomeController {
+@GetMapping("/")
+public String home() {
+return "Welcome";
+}
+@GetMapping("/admin")
+public String admin() {
+return "Welcome Admin";
+}
+}
+spring secutity 2 Labrayry
+@RestController
+
+@RequestMapping("/api/v1")
+public class LibraryController {
+@Autowired
+private IssueRepository issueRepository;
+@Autowired
+private UserRepository userRepository;
+@PostMapping("/issue-book")
+public ResponseEntity<Issue> issueBook(@RequestBody Issue issue) {
+Optional<User> userOptional = userRepository.findById(issue.getUser().getId());
+if(userOptional.isPresent() && userOptional.get().getSubscribed()){
+Issue i = issueRepository.save(issue);
+return ResponseEntity.ok().body(i);
+}else{
+throw new UserNotSubscribedException();
+}
+}
+@PostMapping("/user")
+public ResponseEntity<User> createUser(@RequestBody User user) {
+User u = userRepository.save(user);
+return ResponseEntity.ok().body(u);
+}
+@GetMapping("renew-user-subscription/{id}")
+public ResponseEntity<User> renewUserSubscription(@PathVariable Long id) {
+Optional<User> user = userRepository.findById(id);
+if(user.isPresent()){
+User usernew = user.get();
+usernew.setSubscribed(true);
+return ResponseEntity.ok().body(usernew);
+}
+return ResponseEntity.noContent().build();
+}
+}
+@RestController
+@RequestMapping("/api/v1")
+public class LibraryController {
+@Autowired
+private IssueRepository issueRepository;
+@Autowired
+private UserRepository userRepository;
+@PostMapping("/issue-book")
+public ResponseEntity<Issue> issueBook(@RequestBody Issue issue) {
+Optional<User> userOptional = userRepository.findById(issue.getUser().getId());
+if(userOptional.isPresent() && userOptional.get().getSubscribed()){
+Issue i = issueRepository.save(issue);
+return ResponseEntity.ok().body(i);
+}else{
+throw new UserNotSubscribedException();
+}
+}
+@PostMapping("/user")
+
+public ResponseEntity<User> createUser(@RequestBody User user) {
+User u = userRepository.save(user);
+return ResponseEntity.ok().body(u);
+}
+@GetMapping("renew-user-subscription/{id}")
+public ResponseEntity<User> renewUserSubscription(@PathVariable Long id) {
+Optional<User> user = userRepository.findById(id);
+if(user.isPresent()){
+User usernew = user.get();
+usernew.setSubscribed(true);
+return ResponseEntity.ok().body(usernew);
+}
+return ResponseEntity.noContent().build();
+}
+}
+@EnableWebSecurity
+public class WebSecurityConfigurer extends WebSecurityConfigurerAdapter{
+@Override
+protected void configure(HttpSecurity http) throws Exception {
+http.csrf().disable().authorizeRequests()
+.antMatchers("/api/v1/**").authenticated()
+.antMatchers("/api/v1/issue-book").permitAll()
+.and()
+.httpBasic();
+}
+JDBC
+@RestController
+@RequestMapping("/api/v1")
+public class StudentController {
+// use JdbcTemplate to query for students aganist database
+private final NamedParameterJdbcTemplate jdbcTemplate;
+public StudentController(NamedParameterJdbcTemplate jdbcTemplate) {
+this.jdbcTemplate = jdbcTemplate;
+}
+@GetMapping("/students")
+public ResponseEntity<List<Student>> getAllStudents() {
+List<Student> students = jdbcTemplate.query("SELECT * FROM student", new StudentRowMapper());
+return ResponseEntity.ok().body(students);
+//return ResponseEntity.ok().body(null);
+}
+@GetMapping("/students/{id}")
+public ResponseEntity<Student> getStudent(@PathVariable Long id) {
+try {
+Student student = jdbcTemplate.queryForObject("SELECT * FROM student WHERE id = :id", new
+MapSqlParameterSource("id", id), new StudentRowMapper());
+return ResponseEntity.ok().body(student);
+} catch (EmptyResultDataAccessException e) {
+return ResponseEntity.noContent().build();
+}
+// return ResponseEntity.ok().body(null);
+
+}
+@PostMapping("/students")
+public ResponseEntity<Void> createStudent(@RequestBody Student student) {
+int rowsAffected = jdbcTemplate.update("INSERT INTO student (id, name) VALUES (:id, :name)",
+new MapSqlParameterSource()
+.addValue("id", student.getId())
+.addValue("name", student.getName()));
+return rowsAffected > 0 ? ResponseEntity.ok().build() : ResponseEntity.noContent().build();
+}
+@PutMapping("/students")
+public ResponseEntity<Void> updateStudent(@RequestBody Student student) {
+int rowsAffected = jdbcTemplate.update("UPDATE student SET name = :name WHERE id = :id",
+new MapSqlParameterSource()
+.addValue("id", student.getId())
+.addValue("name", student.getName()));
+return rowsAffected > 0 ? ResponseEntity.ok().build() : ResponseEntity.noContent().build();
+}
+@DeleteMapping("/students/{id}")
+public ResponseEntity<Void> deleteStudent(@PathVariable Long id) {
+int rowsAffected = jdbcTemplate.update("DELETE FROM student WHERE id = :id", new
+MapSqlParameterSource("id", id));
+return rowsAffected > 0 ? ResponseEntity.ok().build() : ResponseEntity.noContent().build();
+}
+studentrowMapper
+@Override
+public Student mapRow(ResultSet rs, int rowNum) throws SQLException {
+Long id = rs.getLong("ID");
+String name = rs.getString("NAME");
+return new Student(id, name);
+}
+LMM 1
+@Entity
+public class Book implements Serializable {
+private static final long serialVersionUID = 1L;
+@Id
+@GeneratedValue(strategy = GenerationType.AUTO)
+private Long id;
+}
+@Entity
+public class User implements Serializable {
+private static final long serialVersionUID = 1L;
+@Id
+@GeneratedValue(strategy = GenerationType.AUTO)
+private Long id;
+}
+@RestController
+@RequestMapping("/api/v1")
+public class LibraryController {
+@Autowired
+private UserRepository userRepository;
+@Autowired
+private BookRepository bookRepository;
+
+@GetMapping("/user/{id}")
+public ResponseEntity<User> getUser(@PathVariable Long id) {
+Optional<User> optUser = userRepository.findById(id);
+if (optUser.isPresent()) {
+return ResponseEntity.ok().body(optUser.get());
+} else {
+}
+@PostMapping("/user")
+public ResponseEntity<User> createUser(@RequestBody User user) {
+User savedUser= userRepository.save(user);
+return ResponseEntity.ok().body(savedUser);
+}
+@GetMapping("/book/{id}")
+public ResponseEntity<Book> getBook(@PathVariable Long id) {
+Optional<Book> optBook = bookRepository.findById(id);
+if (optBook.isPresent()) {
+return ResponseEntity.ok().body(optBook.get());
+} else {
+return ResponseEntity.notFound().build();
+}
+// return ResponseEntity.ok().body(null);
+}
+@PostMapping("/book")
+public ResponseEntity<Book> createBook(@RequestBody Book book) {
+Book savedBook = bookRepository.save(book);
+return ResponseEntity.ok().body(savedBook);
+// return ResponseEntity.ok().body(null);
+}
+employee q
+@Entity
+public class Employee {
+//attributes: employeeId,fullName,datOfBirth,email,healthStatus //OnetoMany relationship with Program
+// implement entity here
+// @OneToMany (cascade=CascadeType.ALL, fetch = FEtch
+@Id
+@GeneratedValue(strategy = GenerationType.IDENTITY)
+private Long employeeId;
+private String fullName;
+private Date dateOfBirth;
+private String email;
+private String healthStatus;
+//OnetoMany relationship with Program
+@OneToMany(mappedBy = "employee", cascade = CascadeType.ALL,fetch=FetchType.LAZY)
+@JsonIgnore
+
+private List<Program> programs = new ArrayList<>();
+}
+@Entity
+public class Program {
+@Id
+@GeneratedValue(strategy = GenerationType.IDENTITY)
+
+private Long programId;
+private String programName;
+private String programDescription;
+private Date startDate;
+private Date endDate;
+//ManytoOne relationship with Employee
+@ManyToOne()
+@JoinColumn(name = "employee_id",nullable=false)
+private Employee employee;
+}
+@Service
+public class EmployeeService {
+@Autowired
+private EmployeeRepository employeeRepository;
+public Employee registerEmployee(Employee employee) {
+return employeeRepository.save(employee);
+}
+public void deleteEmployee(Long employeeId) {
+employeeRepository.deleteById(employeeId);
+}
+public List<Employee> getAllEmployees() {
+return employeeRepository.findAll();
+}
+@Service
+public class ProgramService {
+@Autowired
+private ProgramRepository programRepository;
+public Program createProgram(Program program) {
+return programRepository.save(program);
+}
+public List<Program> getAllPrograms() {
+return programRepository.findAll();
+}
+}
+@RestController
+@RequestMapping("/employees")
+public class EmployeeController {
+@Autowired
+private EmployeeService employeeService;
+@PostMapping()
+public Employee registerEmployee(@RequestBody Employee employee) {
+return employeeService.registerEmployee(employee);
+}
+@DeleteMapping("{employeeId}")
+public void deleteEmployee(@PathVariable Long employeeId) {
+employeeService.deleteEmployee(employeeId);
+}
+@GetMapping()
+public List<Employee> getAllEmployees() {
+return employeeService.getAllEmployees();
+}
+}
+
+@RestController
+@RequestMapping("/programs")
+public class ProgramController {
+@Autowired
+private ProgramService programService;
+
+@PostMapping()
+public Program createProgram(@RequestBody Program program) {
+// create a program
+return programService.createProgram(program);
+}
+
+@GetMapping()
+public List<Program> getAllPrograms() {
+// get all programs
+return programService.getAllPrograms();
+}
+}
+
+@Entity
+public class Claim {
+// implement entity
+@Id
+@GeneratedValue(strategy = GenerationType.IDENTITY)
+private Long claimId;
+private String claimNumber;
+@Temporal(TemporalType.DATE)
+private Date claimDate;
+private String description;
+private Double claimAmount;
+@ManyToOne
+@JoinColumn(name = "policy_id", nullable = false)
+private Policy policy;
+}
+@Entity
+public class Policy {
+// implement entity
+@Id
+@GeneratedValue(strategy = GenerationType.IDENTITY)
+private Long policyId;
+private String policyNumber;
+private String type;
+private double coverageAmount;
+
+private double premium;
+private String holderName;
+private String holderAddress;
+private String holderEmail;
+private String holderContactNumber;
+@OneToMany(mappedBy = "policy", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+@JsonIgnore
+private List<Claim> claims = new ArrayList<>();
+}
+@Service
+public class ClaimService {
+@Autowired
+private ClaimRepository claimRepository;
+public Claim fileClaim(Claim claim) {
+// add claim to database
+return claimRepository.save(claim);
+}
+public List<Claim> getAllClaims() {
+// get all claims from database
+return claimRepository.findAll();
+}
+}
+@Service
+public class PolicyService {
+@Autowired
+private PolicyRepository policyRepository;
+public Policy addPolicy(Policy policy) {
+// add policy to database
+return policyRepository.save(policy);
+}
+public void deletePolicy(Long policyId) {
+// delete policy from database
+policyRepository.deleteById(policyId);
+}
+public List<Policy> getAllPolicies() {
+// get all policies from database
+return policyRepository.findAll();
+}
+}
+@RestController
+@RequestMapping("/claims")
+public class ClaimController {
+@Autowired
+
+private ClaimService claimService;
+@PostMapping()
+public Claim fileClaim(@RequestBody Claim claim) {
+// file a claim
+return claimService.fileClaim(claim);
+}
+@GetMapping()
+public List<Claim> getAllClaims() {
+// get all claims
+return claimService.getAllClaims();
+}
+}
+@RestController
+@RequestMapping("/policies")
+public class PolicyController {
+@Autowired
+private PolicyService policyService;
+@PostMapping()
+public Policy addPolicy(@RequestBody Policy policy) {
+// add policy
+return policyService.addPolicy(policy);
+}
+@DeleteMapping("/{policyId}")
+public void deletePolicy(@PathVariable Long policyId) {
+// delete policy
+policyService.deletePolicy(policyId);
+}
+@GetMapping()
+public List<Policy> getAllPolicies() {
+// get all policies
+return policyService.getAllPolicies();
+}
+}
+react
+REACT CODE:
+AddProperty.js:
+
+import React, { useState } from 'react';
+import PropertyService from './PropertyService';
+import './App.css';
+const AddProperty = () => {
+const [property, setProperty] = useState({
+_id: '',
+type: '',
+location: '',
+price: '',
+rooms: '',
+size: ''
+});
+const [error, setError] = useState(null);
+const [message, setMessage] = useState('');
+
+const handleChange = (e) => {
+setProperty({ ...property, [e.target.name]: e.target.value });
+};
+const handleSubmit = async (e) => {
+e.preventDefault();
+setError(null);
+try {
+await PropertyService.addProperty(property);
+setMessage('Property added successfully!');
+} catch (err) {
+setError(err.message);
+}
+};
+return (
+<div className="add-property-container">
+<h2>Add New Property</h2>
+{error && <p className="error">{error}</p>}
+{message && <p className="success">{message}</p>}
+<form onSubmit={handleSubmit}>
+{['type', 'location', 'price', 'rooms', 'size', '_id'].map((field) => (
+<div key={field}>
+<label>{field}:</label>
+<input
+name={field}
+value={property[field]}
+onChange={handleChange}
+required
+/>
+</div>
+))}
+<button type="submit">Add Property</button>
+</form>
+</div>
+);
+};
+export default AddProperty;
+
+----------------------------------------------------------------------------------------------------------------
+PropertyList.js :
+
+import React, { useState, useEffect } from 'react';
+import PropertyService from './PropertyService';
+import { Link } from 'react-router-dom';
+import './App.css';
+const PropertyList = () => {
+const [properties, setProperties] = useState([]);
+const [loading, setLoading] = useState(true);
+const [error, setError] = useState(null);
+
+useEffect(() => {
+const fetchProperties = async () => {
+try {
+const data = await PropertyService.getAllProperties();
+setProperties(data);
+setLoading(false);
+} catch (err) {
+setError(err.message);
+setLoading(false);
+}
+};
+fetchProperties();
+}, []);
+if (loading) return <p>Loading...</p>;
+if (error) return <p>Error: {error}</p>;
+return (
+<div className="property-list-container">
+<h2 className="property-list-header">Properties List</h2>
+<ul className="property-list">
+{properties.map((property) => (
+<li key={property._id}>
+<Link to={`/properties/${property._id}`}>
+{property.location} - {property.type}
+</Link>
+</li>
+))}
+</ul>
+</div>
+);
+};
+export default PropertyList;
+----------------------------------------------------------------------------------------------------------
+PropertyDetail.js :
+
+import React, { useState, useEffect } from 'react';
+import { useParams } from 'react-router-dom';
+import PropertyService from './PropertyService';
+import './App.css';
+const PropertyDetail = () => {
+const { propertyID } = useParams();
+const [property, setProperty] = useState(null);
+const [loading, setLoading] = useState(true);
+const [error, setError] = useState(null);
+useEffect(() => {
+const fetchProperty = async () => {
+try {
+
+const data = await PropertyService.getPropertyByID(propertyID);
+setProperty(data[0]); // use first element
+setLoading(false);
+} catch (err) {
+setError(err.message);
+setLoading(false);
+}
+};
+fetchProperty();
+}, [propertyID]);
+if (loading) return <p>Loading...</p>;
+if (error) return <p>Error: {error}</p>;
+return (
+<div className="property-detail-container">
+<h2>Property Details</h2>
+<p>Type: {property.type}</p>
+<p>Location: {property.location}</p>
+<p>Price: {property.price}</p>
+<p>Rooms: {property.rooms}</p>
+<p>Size: {property.size}</p>
+</div>
+);
+};
+export default PropertyDetail;
+--------------------------------------------------------------------
+
+PropertyService.js :
+
+const API_URL = `http://localhost:3000/properties`;
+const PropertyService = {
+getAllProperties: async () => {
+const response = await fetch(API_URL);
+if (!response.ok) {
+throw new Error('Failed to fetch properties');
+}
+return response.json();
+},
+getPropertyByID: async (propertyID) => {
+const response = await fetch(`${API_URL}?_id=${propertyID}`);
+if (!response.ok) {
+throw new Error('Failed to fetch property details');
+}
+return response.json(); // returns an array
+},
+addProperty: async (newProperty) => {
+const response = await fetch(API_URL, {
+
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify(newProperty),
+});
+if (!response.ok) {
+throw new Error('Failed to add property');
+}
+return response.json();
+},
+};
+export default PropertyService;
+-------------------------------------------------------------------------------------------------------------------------------------------------------------
+--------------------
+New react quesyion
+PatientInformation.js :
+import React, { useState, useEffect } from 'react';
+import { getPatients } from './PatientService';
+import './App.css';
+export const PatientInformation = ({ patientID }) => {
+const [patient, setPatient] = useState(null);
+useEffect(() => {
+const fetchPatient = async () => {
+const patients = await getPatients();
+const found = patients.find(p => p.patientID === patientID);
+setPatient(found || null);
+};
+if (patientID) {
+fetchPatient();
+}
+}, [patientID]);
+return (
+<div className="patient-info-container">
+{patient ? (
+<div className="patient-card">
+<h3>Patient Details</h3>
+<p>Patient ID: {patient.patientID}</p>
+<p>Name: {patient.name}</p>
+<p>Age: {patient.age}</p>
+<p>Gender: {patient.gender}</p>
+<p>Condition: {patient.condition}</p>
+<p>Last Visit: {patient.lastVisit}</p>
+</div>
+) : (
+<p>No patient found for ID: {patientID}</p>
+)}
+</div>
+);
+};
+
+--------------------------------------------------------------------------------
+
+PatientRegistrationForm.js :
+import React, { useState } from 'react';
+import { addPatient } from './PatientService';
+import './App.css';
+const PatientRegistrationForm = ({ onRegister }) => {
+const [errors, setErrors] = useState({});
+const [formData, setFormData] = useState({
+name: '',
+age: '',
+gender: '',
+condition: '',
+lastVisit: '',
+});
+const handleChange = (e) => {
+const { name, value } = e.target;
+setFormData({ ...formData, [name]: value });
+};
+const isValidDate = (dateString) => {
+const regex = /^\d{4}-\d{2}-\d{2}$/;
+return regex.test(dateString);
+};
+const validateForm = () => {
+const errs = {};
+if (!formData.name.trim()) errs.name = 'Name is required';
+if (!formData.age) errs.age = 'Age is required';
+else if (isNaN(formData.age) || formData.age <= 0) errs.age = 'Age must be a positive number';
+if (!formData.gender) errs.gender = 'Gender is required';
+if (!formData.condition.trim()) errs.condition = 'Condition is required';
+if (!formData.lastVisit.trim()) errs.lastVisit = 'Last Visit is required';
+else if (!isValidDate(formData.lastVisit)) errs.lastVisit = 'Invalid date format (YYYY-MM-DD)';
+setErrors(errs);
+return Object.keys(errs).length === 0;
+};
+const handleSubmit = async (e) => {
+e.preventDefault();
+if (!validateForm()) return;
+const newPatient = {
+...formData,
+patientID: `P${Date.now().toString().slice(-4)}`
+};
+await addPatient(newPatient);
+if (onRegister) {
+onRegister(formData); // matches test expectation
+}
+
+setFormData({ name: '', age: '', gender: '', condition: '', lastVisit: '' });
+setErrors({});
+};
+return (
+<form className="patient-form" onSubmit={handleSubmit}>
+<h3>Register New Patient</h3>
+<input name="name" placeholder="Name" value={formData.name} onChange={handleChange} />
+{errors.name && <div className="error">{errors.name}</div>}
+<input name="age" placeholder="Age" value={formData.age} onChange={handleChange} />
+{errors.age && <div className="error">{errors.age}</div>}
+<select name="gender" value={formData.gender} onChange={handleChange}>
+<option value="">Select Gender</option>
+<option>Male</option>
+<option>Female</option>
+<option>Other</option>
+</select>
+{errors.gender && <div className="error">{errors.gender}</div>}
+<input name="condition" placeholder="Condition" value={formData.condition} onChange={handleChange} />
+{errors.condition && <div className="error">{errors.condition}</div>}
+<input name="lastVisit" placeholder="Last Visit (YYYY-MM-DD)" value={formData.lastVisit}
+onChange={handleChange} />
+{errors.lastVisit && <div className="error">{errors.lastVisit}</div>}
+<button type="submit">Register Patient</button>
+</form>
+);
+};
+export default PatientRegistrationForm;
+
+----------------------------------------------------------------------------------
+PatientService.js :
+
+import environment from "./environments/environment.ts"
+const API_URL = environment.apiUrl;
+export const getPatients = async () => {
+const response = await fetch(`${API_URL}/patients`);
+if (!response.ok) throw new Error("Failed to fetch patients");
+return await response.json();
+};
+export const addPatient = async (newPatient) => {
+const response = await fetch(`${API_URL}/patients`, {
+method: 'POST',
+headers: {
+'Content-Type': 'application/json'
+},
+
+body: JSON.stringify(newPatient)
+});
+if (!response.ok) throw new Error("Failed to add patient");
+return await response.json();
+};
+import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import './App.css';
+const LoanForm = () => {
+const navigate = useNavigate();
+const [formData, setFormData] = useState({
+fullName: "",
+loanAmount: "",
+purpose: "House",
+tenure: "",
+});
+const [errors, setErrors] = useState({});
+const handleChange = (e) => {
+const { name, value } = e.target;
+setFormData({ ...formData, [name]: value });
+};
+const handleSubmit = (e) => {
+e.preventDefault();
+const validationErrors = {};
+if (!formData.fullName.trim()) {
+validationErrors.fullName = "Full Name is required";
+}
+const amount = parseFloat(formData.loanAmount);
+if (isNaN(amount) || amount < 1000 || amount > 1000000) {
+validationErrors.loanAmount = "Loan Amount must be between 1000 and 1000000";
+}
+const tenure = parseInt(formData.tenure);
+if (isNaN(tenure) || tenure < 1 || tenure > 30) {
+validationErrors.tenure = "Tenure must be between 1 and 30 years";
+}
+setErrors(validationErrors);
+if (Object.keys(validationErrors).length === 0) {
+navigate("/welcome");
+} else {
+navigate("/error");
+}
+};
+return (
+<div>
+<h1 className="header">Bank Loan Form</h1>
+
+<form onSubmit={handleSubmit} className="form">
+<div>
+<label>Full Name:</label>
+<input
+type="text"
+name="fullName"
+value={formData.fullName}
+onChange={handleChange}
+/>
+{errors.fullName && <p className="error">{errors.fullName}</p>}
+</div>
+<div>
+<label>Loan Amount:</label>
+<input
+type="number"
+name="loanAmount"
+value={formData.loanAmount}
+onChange={handleChange}
+/>
+{errors.loanAmount && <p className="error">{errors.loanAmount}</p>}
+</div>
+<div>
+<label>Purpose of Loan:</label>
+<select
+name="purpose"
+value={formData.purpose}
+onChange={handleChange}
+>
+<option value="House">House</option>
+<option value="Car">Car</option>
+<option value="Personal">Personal</option>
+<option value="Education">Education</option>
+</select>
+</div>
+<div>
+<label>Tenure (in years):</label>
+<input
+type="number"
+name="tenure"
+value={formData.tenure}
+onChange={handleChange}
+/>
+{errors.tenure && <p className="error">{errors.tenure}</p>}
+</div>
+<button type="submit">Apply</button>
+</form>
+</div>
+);
+};
+
+export default LoanForm;
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import LoanForm from './LoanForm';
+import WelcomePage from './welcomepage';
+import ErrorPage from './errorpage';
+function App() {
+return (
+<Router>
+<Routes>
+<Route path="/" element={<LoanForm />} />
+<Route path="/welcome" element={<WelcomePage />} />
+<Route path="/error" element={<ErrorPage />} />
+</Routes>
+</Router>
+);
+}
+export default App;
+import React from 'react';
+const ErrorPage = () => {
+return (
+<div>
+<h1>Error: Please check your loan application form for valid entries.</h1>
+</div>
+);
+};
+export default ErrorPage
+import React from 'react';
+const WelcomePage = () => {
+return (
+<div>
+<h1>Welcome! Your loan application has been submitted successfully.</h1>
+</div>
+);
+};
+export default WelcomePage;
+==========================================================================
+import "./Dashboard.css";
+function Dashboard() {
+const [totalSales, setTotalSales] = useState(0);
+const [totalCashSales, setTotalCashSales] = useState(0);
+const [totalCreditSales, setTotalCreditSales] = useState(0);
+const [mostSalesBuyer, setMostSalesBuyer] = useState({ buyerName: "", saleTotal: 0 });
+useEffect(() => {
+const fetchSales = async () => {
+const sales = await getSalesData();
+setTotalSales(calculateTotalSales(sales));
+
+setTotalCashSales(calculateTotalCashSale(sales));
+setTotalCreditSales(calculateTotalCreditSale(sales));
+setMostSalesBuyer(calculateBuyerWithMostSale(sales));
+};
+fetchSales();
+}, []);
+return (
+<div className="dashboard">
+<div className="card">
+<h2>Total Sales</h2>
+<p>{totalSales}</p>
+</div>
+<div className="card">
+<h2>Total Cash Sales</h2>
+<p>{totalCashSales}</p>
+</div>
+<div className="card">
+<h2>Total Credit Sales</h2>
+<p>{totalCreditSales}</p>
+</div>
+<div className="card">
+<h2>Buyer with Most Sales</h2>
+<p>{mostSalesBuyer.buyerName}</p>
+<p>{mostSalesBuyer.saleTotal}</p>
+</div>
+</div>
+);
+}
+export default Dashboard;
+import axios from "axios";
+export const getSalesData = async () => {
+let { data } = await axios.get(`/sales.json`);
+return data;
+};
+export const calculateTotalSales = (sales) => {
+return sales.reduce((total, sale) => total + sale.saleTotal, 0);
+};
+export const calculateTotalCashSale = (sales) => {
+return sales
+.filter((sale) => !sale.creditCard)
+.reduce((total, sale) => total + sale.saleTotal, 0);
+};
+export const calculateTotalCreditSale = (sales) => {
+return sales
+.filter((sale) => sale.creditCard)
+.reduce((total, sale) => total + sale.saleTotal, 0);
+};
+export const calculateBuyerWithMostSale = (sales) => {
+
+const buyerSales = sales.reduce((acc, sale) => {
+acc[sale.buyerName] = (acc[sale.buyerName] || 0) + sale.saleTotal;
+return acc;
+}, {});
+const topBuyer = Object.entries(buyerSales).reduce((max, [buyer, total]) => {
+return total > max.saleTotal ? { buyerName: buyer, saleTotal: total } : max;
+}, { buyerName: "", saleTotal: 0 });
+return topBuyer;
+};
+=====================================================
+---------
+html
+<!DOCTYPE html>
+<html>
+<head>
+<title>Online Banking: Account Transactions Viewer</title>
+<style>
+body {
+background-color: #f0f0f0;
+}
+form {
+display: flex;
+flex-direction: column;
+width: 50%;
+justify-content: center;
+align-items: center;
+border: 1px solid #fff;
+margin: 0 auto;
+padding: 10px;
+}
+div {
+width: 50%;
+display: flex;
+justify-content: center;
+margin: 4rem auto;
+}
+label {
+width: 20%;
+font-size: 1.2rem;
+}
+select {
+width: 20%;
+}
+table {
+font-family: arial, sans-serif;
+border-collapse: collapse;
+width: 100%;
+
+}
+td,
+th {
+border: 1px solid #dddddd;
+text-align: left;
+padding: 8px;
+}
+tr.deposit {
+background-color: #d4edda;
+color: #155724;
+}
+tr.withdrawl {
+background-color: #f8d7da;
+color: #721c24;
+}
+a:hover {
+color: orange;
+}
+</style>
+</head>
+<body>
+<h2>Online Banking: Account Transactions Viewer</h2>
+<div>
+<label for="type">Transaction Type</label>
+<select id="type">
+<option value="">All</option>
+<option value="DEPOSIT">DEPOSIT</option>
+<option value="WITHDRAWL">WITHDRAWL</option>
+</select>
+<button id="search-btn">Search</button>
+</div>
+<div>
+<table>
+<thead>
+<tr>
+<th>Description</th>
+<th>Amount</th>
+<th>Type</th>
+</tr>
+</thead>
+<tbody id="transactionTableBody"></tbody>
+</table>
+</div>
+<script type="text/javascript">
+// Do not change these hardcoded transactions
+const transactions = [
+{
+description: "Transfer to Mr A",
+amount: 1000,
+
+type: "WITHDRAWL",
+},
+{
+description: "Salary March 2022",
+amount: 50000,
+type: "DEPOSIT",
+},
+{
+description: "House Rent",
+amount: 4000,
+type: "WITHDRAWL",
+},
+{
+description: "Receive from Mr B",
+amount: 2000,
+type: "DEPOSIT",
+},
+];
+const transactionTableBody = document.getElementById("transactionTableBody");
+const searchBtn = document.getElementById("search-btn");
+const dropdown = document.getElementById("type");
+// Populate transactions based on selected type
+searchBtn.addEventListener("click", (e) => {
+e.preventDefault();
+const selectedType = dropdown.value;
+populateTransactions(selectedType);
+});
+function populateTransactions(selectedType = "") {
+transactionTableBody.innerHTML = "";
+const filteredTransactions = getTransactions(selectedType);
+filteredTransactions.forEach((transaction) => {
+const row = document.createElement("tr");
+row.className = transaction.type.toLowerCase();
+row.innerHTML = `
+<td>${transaction.description}</td>
+<td>${transaction.amount}</td>
+<td>${transaction.type}</td>
+`;
+transactionTableBody.appendChild(row);
+});
+}
+function getTransactions(selectedType) {
+if (selectedType === "") {
+return transactions;
+}
+return transactions.filter((transaction) => transaction.type === selectedType);
+}
+// Populate all transactions initially
+
+populateTransactions();
+</script>
+</body>
+</html>
+Q. Bank Management System Form
+index.html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Transaction Filter</title>
+<style>
+body {
+background-color: gray;
+}
+</style>
+</head>
+<body>
+<div>
+<select id="transactionType">
+<option value="all">All</option>
+<option value="deposit">Deposits</option>
+<option value="withdrawal">Withdrawals</option>
+</select>
+<ul id="transactionList"></ul>
+</div>
+</body>
+</html>
+-------------------------------------------------------------------------
+index.css
+body {
+background-color: gray;
+}
+---------------------------------------------------------------
+index.js
+const transactions = [
+{ type: "deposit", amount: 100 },
+{ type: "withdrawal", amount: 50 },
+{ type: "deposit", amount: 200 },
+{ type: "withdrawal", amount: 30 },
+{ type: "deposit", amount: 150 }
+];
+function filterTransactions(type, container) {
+container.innerHTML = ""; // Clear previous entries
+const filtered = type === "all"
+? transactions
+: transactions.filter(txn => txn.type === type);
+filtered.forEach(txn => {
+const li = document.createElement("li");
+li.textContent = `${txn.type.toUpperCase()}: $${txn.amount}`;
+container.appendChild(li);
+});
+}
+
+module.exports = filterTransactions;
+3.
+HTML CODE
+<!DOCTYPE html>
+<html>
+<head>
+<title>CMS: Article Publishing Interface</title>
+<link
+rel="stylesheet"
+href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css"
+integrity="sha512-z3gLpd7yknf1YoNbCzqRKc4qyor8gaKU1qmn+CShxbuBusANI9QpRohG
+BreCFkKxLhei6S9CQXFEbbKuqLg0DA=="
+crossorigin="anonymous"
+referrerpolicy="no-referrer"
+/>
+<style>
+body {
+background-color: #1e1e2f;
+}
+form {
+display: flex;
+flex-direction: column;
+width: 50%;
+justify-content: center;
+align-items: center;
+border: 1px solid #fff;
+margin: 0 auto;
+padding: 10px;
+}
+div {
+width: 100%;
+display: flex;
+justify-content: center;
+margin: 1rem;
+}
+label {
+width: 20%;
+}
+input[type="text"],
+select,
+textarea {
+width: 80%;
+padding: 8px;
+border: 1px solid #ccc;
+}
+input[type="checkbox"] {
+transform: scale(1.2);
+}
+
+a:hover {
+color: orange;
+}
+.publish {
+justify-content: start;
+align-items: center;
+gap: 10px;
+}
+.summary,
+.error {
+color: white;
+}
+.error {
+background-color: red;
+flex-direction: column;
+}
+.error p {
+text-align: center;
+}
+.error p::first-letter {
+text-transform: capitalize;
+}
+.articles {
+display: flex;
+flex-direction: column;
+width: 51%;
+justify-content: center;
+align-items: center;
+margin: 0 auto;
+}
+.article {
+display: flex;
+width: 100%;
+flex-direction: column;
+border: 1px solid #fff;
+color: white;
+align-items: center;
+margin-bottom: 10px;
+padding: 10px;
+}
+.delete-icon {
+color: red;
+padding: 10px;
+cursor: pointer;
+}
+</style>
+
+</head>
+<body>
+<form>
+<h2 style="color: white">CMS: Article Publishing Interface</h2>
+<div>
+<label for="title" style="color: white">Article Title</label>
+<input type="text" id="title" />
+</div>
+<div>
+<label for="content" style="color: white">Article Content</label>
+<textarea id="content" rows="4"></textarea>
+</div>
+<div>
+<label for="category" style="color: white">Category</label>
+<select id="category">
+<option value="Technology">Technology</option>
+<option value="Lifestyle">Lifestyle</option>
+<option value="Business">Business</option>
+</select>
+</div>
+<div class="publish">
+<label for="is_published" style="color: white">Publish</label>
+<input type="checkbox" id="is_published" />
+</div>
+<div>
+<button id="add-article">Submit</button>
+</div>
+<div id="error"></div>
+</form>
+<script type="text/javascript">
+const articles = [];
+const btn = document.getElementById("add-article");
+btn.addEventListener("click", addArticle);
+function addArticle(e) {
+e.preventDefault();
+let errorMessages = [];
+const article = {};
+const title = document.getElementById("title").value.trim();
+const content = document.getElementById("content").value.trim();
+const category = document.getElementById("category").value;
+const isPublished = document.getElementById("is_published").checked;
+const errorDiv = document.getElementById("error");
+errorDiv.innerHTML = "";
+if (!title) errorMessages.push("title is empty ");
+if (!content) errorMessages.push("content is empty ");
+if (errorMessages.length > 0) {
+errorDiv.innerHTML = errorMessages.map(msg => `<p>${msg}</p>`).join("") +
+"<p></p>";
+} else {
+
+article.title = title;
+article.content = content;
+article.category = category;
+article.isPublished = isPublished;
+articles.push(article);
+displayArticles(articles);
+document.getElementById("title").value = "";
+document.getElementById("content").value = "";
+document.getElementById("category").value = "Technology";
+document.getElementById("is_published").checked = false;
+}
+}
+function displayArticles(articles) {
+const existingContainer = document.querySelector(".articles");
+if (existingContainer) {
+document.body.removeChild(existingContainer);
+}
+const articlesContainer = document.createElement("div");
+articlesContainer.classList.add("articles");
+articles.forEach((article, index) => {
+const articleDiv = document.createElement("div");
+articleDiv.classList.add("article");
+const title = document.createElement("h3");
+title.textContent = article.title;
+const category = document.createElement("p");
+category.textContent = "Category: " + article.category;
+const status = document.createElement("p");
+status.textContent = "Status: " + (article.isPublished ? "Published" : "Draft");
+const deleteIcon = document.createElement("i");
+deleteIcon.classList.add("fas", "fa-trash-alt", "delete-icon");
+deleteIcon.addEventListener("click", () => {
+articles.splice(index, 1);
+displayArticles(articles);
+});
+articleDiv.appendChild(title);
+articleDiv.appendChild(category);
+articleDiv.appendChild(status);
+articleDiv.appendChild(deleteIcon);
+articlesContainer.appendChild(articleDiv);
+});
+document.body.appendChild(articlesContainer);
+}
+</script>
+</body>
+
+</html>
+SQL
+sql?
+=============================
+1.
+SELECT
+c.course_name,
+COUNT(e.student_id) AS num_students
+FROM
+courses c
+LEFT JOIN
+enrollments e ON c.course_id = e.course_id
+GROUP BY
+c.course_id, c.course_name;
+2.
+1)
+SELECT *
+FROM students
+WHERE marks BETWEEN 400 AND 6000
+AND marks NOT IN (1200, 5236);
+2)
+SELECT *
+FROM PRODUCT
+WHERE PROD_PRICE > (
+SELECT MIN(PROD_PRICE)
+FROM PRODUCT
+WHERE MANU_DATE = '2018-07-31'
+);
+3)
+SELECT P.PROD_NAME, P.PROD_PRICE, C.COM_NAME
+FROM PRODUCT P
+JOIN PRODUCTS C ON P.COM_ID = C.COM_ID
+WHERE P.PROD_PRICE = (
+SELECT MAX(P2.PROD_PRICE)
+FROM PRODUCT P2
+WHERE P2.COM_ID = P.COM_ID
+);
+
+4)
+SELECT EMP_NAME, EMP_SALARY, DEPT_ID
+FROM EMPLOYEE
+WHERE EMP_SALARY >= (
+SELECT EMP_SALARY
+FROM EMPLOYEE
+WHERE EMP_NO = 103
+);
+6)
+SELECT
+PRO_NO,
+PROD_NAME,
+
+MANU_DATE,
+PROD_PRICE + CASE
+WHEN DAYNAME(MANU_DATE) = 'Wednesday' THEN 100
+WHEN DAYNAME(MANU_DATE) = 'Sunday' THEN 50
+WHEN DAYNAME(MANU_DATE) = 'Saturday' THEN 700
+ELSE 500
+END AS modified_PROD_PRICE
+FROM PRODUCT
+HAVING modified_PROD_PRICE BETWEEN 1000 AND 7000;
+JAVAscript
+function solve(statuses) {
+const statusList = statuses.split(';');
+return statusList[statusList.length-1];
+// Write your code here
+}
