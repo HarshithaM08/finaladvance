@@ -1434,4 +1434,458 @@ function solve(statuses) {
 const statusList = statuses.split(';');
 return statusList[statusList.length-1];
 // Write your code here
+} 
+JAVASCRIPT 
+1.Employee-student.js
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Course Registration</title>
+    <style>
+      .form-group {
+        margin-bottom: 10px;
+      }
+      .error {
+        color: red;
+        font-size: 0.8em;
+      }
+      .success-message {
+        color: green;
+        font-weight: bold;
+        margin-top: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="registration-form">
+      <form id="registration-form">
+        <div class="form-group">
+          <label for="studentID">Student ID</label>
+          <input type="text" id="studentID" name="studentID" class="form-control"/>
+          <div id="studentID-error" class="form-group error"></div>
+        </div>
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input type="email" id="email" name="email" class="form-control"/>
+          <div id="email-error" class="form-group error"></div>
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" class="form-control"/>
+          <div id="password-error" class="form-group error"></div>
+        </div>
+        <button type="submit" class="submit-button">Submit</button>
+        <div id="success-message" class="success-message" style="display: none">
+          Registration successful!
+        </div>
+      </form>
+    </div>
+
+    <script>
+      const registrationForm = document.getElementById("registration-form");
+      const studentID = document.getElementById("studentID");
+      const email = document.getElementById("email");
+      const password = document.getElementById("password");
+      const studentIDError = document.getElementById("studentID-error");
+      const emailError = document.getElementById("email-error");
+      const passwordError = document.getElementById("password-error");
+      const successMessage = document.getElementById("success-message");
+
+      registrationForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+
+        let errorForm = false;
+
+        // Reset error messages
+        studentIDError.textContent = "";
+        emailError.textContent = "";
+        passwordError.textContent = "";
+        successMessage.style.display = "none";
+
+        // Validate Student ID
+        const studentIDValue = studentID.value.trim();
+        const studentIDRegex = /^[a-zA-Z0-9]+$/;
+        if (!studentIDValue) {
+          studentIDError.textContent = "Student ID is required.";
+          errorForm = true;
+        } else if (!studentIDRegex.test(studentIDValue)) {
+          studentIDError.textContent = "Student ID can only contain letters and numbers.";
+          errorForm = true;
+        }
+
+        // Validate Email
+        const emailValue = email.value.trim();
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailValue) {
+          emailError.textContent = "Email is required.";
+          errorForm = true;
+        } else if (!emailRegex.test(emailValue)) {
+          emailError.textContent = "Please enter a valid email address.";
+          errorForm = true;
+        }
+
+        // Validate Password
+        const passwordValue = password.value;
+        const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*])[A-Za-z\d!@#$%^&*]{8,}$/;
+        if (!passwordValue) {
+          passwordError.textContent = "Password is required.";
+          errorForm = true;
+        } else if (!passwordRegex.test(passwordValue)) {
+          passwordError.textContent =
+            "Password must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, one number, and one special character.";
+          errorForm = true;
+        }
+
+        // Show success message if all fields are valid
+        if (!errorForm) {
+          successMessage.style.display = "block";
+          registrationForm.reset();
+        }
+      });
+    </script>
+  </body>
+</html> 
+2. javascript_coding 
+// Function to generate a random number between min and max
+const getRandomNumber = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+
+// Function to create an array of 10 random numbers between 1 and 100
+const createRandomNumbersArray = () => {
+  const numbers = [];
+  for (let i = 0; i < 10; i++) {
+    numbers.push(getRandomNumber(1, 100));
+  }
+  return numbers;
+};
+
+// Arrow function to calculate the sum of array values
+const calculateSum = (arr) => arr.reduce((sum, num) => sum + num, 0);
+
+// Arrow function to calculate average
+const calculateAverage = (arr) => calculateSum(arr) / arr.length;
+
+// Function to print array elements using an iterator
+const printArrayElements = (arr) => {
+  console.log('Generated Array:', arr);
+  console.log('Elements:');
+  const iterator = arr[Symbol.iterator]();
+  let index = 1;
+  let result = iterator.next();
+  while (!result.done) {
+    console.log(`Element ${index}: ${result.value}`);
+    result = iterator.next();
+    index++;
+  }
+};
+
+// Exporting all necessary modules
+module.exports = {
+  getRandomNumber,
+  calculateSum,
+  calculateAverage,
+  printArrayElements,
+  createRandomNumbersArray
+}; 
+3.shopping_cart.js
+const products = [
+    { id: 1, name: "Product 1", price: 10 },
+    { id: 2, name: "Product 2", price: 20 },
+    { id: 3, name: "Product 3", price: 30 }
+];
+
+const shoppingCart = {
+    items: [],
+    coupon: null,
+
+    // Add a product to the cart
+    addToCart: function(productId, quantity) {
+        const product = products.find(p => p.id === productId);
+        if (!product) {
+            console.log("Product not found.");
+            return;
+        }
+
+        const existingItem = this.items.find(item => item.product.id === productId);
+        if (existingItem) {
+            existingItem.quantity += quantity;
+        } else {
+            this.items.push({ product, quantity });
+        }
+        console.log(`${product.name} added to cart (x${quantity}).`);
+    },
+
+    // View current items in cart
+    viewCart: function() {
+        console.log("Cart Contents:");
+        if (this.items.length === 0) {
+            console.log("Cart is empty.");
+            return;
+        }
+        this.items.forEach(item => {
+            console.log(`${item.product.name} - Quantity: ${item.quantity} - Price: $${item.product.price}`);
+        });
+    },
+
+    // Apply a discount coupon
+    applyCoupon: function(couponCode) {
+        if (this.coupon) {
+            console.log("A coupon has already been applied.");
+            return;
+        }
+        if (couponCode === "DISCOUNT10") {
+            this.coupon = "DISCOUNT10";
+            console.log("Coupon applied: DISCOUNT10");
+        } else {
+            console.log("Invalid coupon code.");
+        }
+    },
+
+    // Calculate total amount payable
+    calculateTotalAmount: function() {
+        let totalAmount = 0;
+        this.items.forEach(item => {
+            totalAmount += item.product.price * item.quantity;
+        });
+
+        if (this.coupon === "DISCOUNT10") {
+            totalAmount *= 0.9; // 10% off
+            console.log("Coupon Applied: 10% discount");
+        }
+
+        console.log(`Total payable amount: $${totalAmount.toFixed(2)}`);
+    }
+};
+
+// Example usage:
+shoppingCart.addToCart(1, 2);               // Adds 2 units of Product 1
+shoppingCart.addToCart(2, 1);               // Adds 1 unit of Product 2
+shoppingCart.viewCart();                    // Displays current cart
+shoppingCart.applyCoupon("DISCOUNT10");     // Applies 10% discount
+shoppingCart.calculateTotalAmount();        // Shows final total
+
+module.exports = shoppingCart; 
+4.coconutdiv.js
+function solve(N, M) {
+return N % M;
 }
+const N = BigInt(gets().trim());
+const M = BigInt(gets().trim());
+const result = solve(N, M);
+print(result);
+
+
+reactcode.
+// ProductContext.js
+import React, { createContext, useState } from 'react';
+import initialProducts from '../data/products';
+
+export const ProductContext = createContext();
+
+export const ProductProvider = ({ children }) => {
+  const [products, setProducts] = useState(initialProducts);
+  const [selectedProduct, setSelectedProduct] = useState(null);
+
+  const updateProduct = (updatedProduct) => {
+    setProducts(prev =>
+      prev.map(product =>
+        product.id === updatedProduct.id ? updatedProduct : product
+      )
+    );
+  };
+
+  const addProduct = (newProduct) => {
+    newProduct.id = products.length + 1;
+    setProducts([...products, newProduct]);
+  };
+
+  return (
+    <ProductContext.Provider value={{
+      products,
+      selectedProduct,
+      setSelectedProduct,
+      updateProduct,
+      addProduct
+    }}>
+      {children}
+    </ProductContext.Provider>
+  );
+};
+
+// FilterContext.js
+import React, { createContext, useState } from 'react';
+
+export const FilterContext = createContext();
+
+export const FilterProvider = ({ children }) => {
+  const [filter, setFilter] = useState('All');
+
+  return (
+    <FilterContext.Provider value={{ filter, setFilter }}>
+      {children}
+    </FilterContext.Provider>
+  );
+};
+
+// ProductList.js
+import React, { useContext } from "react";
+import { ProductContext } from "../contexts/ProductContext";
+import { FilterContext } from "../contexts/FilterContext";
+import LowStockAlert from "./LowStockAlert";
+import ProductFilter from "./ProductFilter";
+import '../App.css';
+
+const ProductList = () => {
+  const { products, setSelectedProduct } = useContext(ProductContext);
+  const { filter } = useContext(FilterContext);
+
+  const filteredProducts =
+    filter === "All"
+      ? products
+      : products.filter((p) => p.category === filter);
+
+  return (
+    <div className="product-list-container">
+      <h2>Product List</h2>
+      <ProductFilter />
+      <LowStockAlert />
+      <div className="product-grid">
+        {filteredProducts.map((product) => (
+          <button key={product.id} onClick={() => setSelectedProduct(product)}>
+            {product.name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+export default ProductList;
+
+// LowStockAlert.js
+import React, { useContext } from 'react';
+import { ProductContext } from '../contexts/ProductContext';
+
+const LowStockAlert = () => {
+  const { products } = useContext(ProductContext);
+  const lowStockItems = products.filter(product => product.quantity <= 5);
+
+  return (
+    <div className="low-stock-alert">
+      {lowStockItems.length > 0 ? (
+        <div className="alert">
+          Low Stock Alert: {lowStockItems.map(item => item.name).join(', ')}
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
+export default LowStockAlert;
+
+// ProductFilter.js
+import React, { useContext } from 'react';
+import { FilterContext } from '../contexts/FilterContext';
+
+const ProductFilter = () => {
+  const { filter, setFilter } = useContext(FilterContext);
+  const categories = ['All', 'Category A', 'Category B', 'Category C'];
+
+  return (
+    <div className="product-filter">
+      <label htmlFor="category">Filter by Category: </label>
+      <select
+        id="category"
+        value={filter}
+        onChange={(e) => setFilter(e.target.value)}
+      >
+        {categories.map((cat) => (
+          <option key={cat} value={cat}>{cat}</option>
+        ))}
+      </select>
+    </div>
+  );
+};
+
+export default ProductFilter;
+
+// ProductDetail.js
+import React, { useContext, useState, useEffect } from 'react';
+import { ProductContext } from '../contexts/ProductContext';
+import { FilterContext } from '../contexts/FilterContext';
+
+const ProductDetail = () => {
+  const { selectedProduct, updateProduct } = useContext(ProductContext);
+  const { setFilter } = useContext(FilterContext);
+  const [editedProduct, setEditedProduct] = useState({});
+
+  useEffect(() => {
+    if (selectedProduct) {
+      setEditedProduct(selectedProduct);
+    } else {
+      setEditedProduct({ name: '', category: '', price: '', quantity: '' });
+    }
+  }, [selectedProduct]);
+
+  const handleChange = (e) => {
+    setEditedProduct({
+      ...editedProduct,
+      [e.target.name]: e.target.value
+    });
+  };
+
+  const handleSave = () => {
+    if (selectedProduct) {
+      updateProduct(editedProduct);
+    } else {
+      updateProduct({ ...editedProduct, id: Date.now() });
+    }
+  };
+
+  return (
+    <div className="product-detail-container">
+      <h2>Product Detail</h2>
+      <label>
+        Name:
+        <input
+          name="name"
+          value={editedProduct.name || ''}
+          onChange={handleChange}
+          aria-label="Name:"
+        />
+      </label>
+      <label>
+        Category:
+        <input
+          name="category"
+          value={editedProduct.category || ''}
+          onChange={handleChange}
+          aria-label="Category:"
+        />
+      </label>
+      <label>
+        Price:
+        <input
+          name="price"
+          value={editedProduct.price || ''}
+          onChange={handleChange}
+          aria-label="Price:"
+        />
+      </label>
+      <label>
+        Quantity:
+        <input
+          name="quantity"
+          value={editedProduct.quantity || ''}
+          onChange={handleChange}
+          aria-label="Quantity:"
+        />
+      </label>
+      <button onClick={handleSave}>Save</button>
+    </div>
+  );
+};
+
+export default ProductDetail;
+
